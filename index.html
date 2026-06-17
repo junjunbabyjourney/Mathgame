@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>可愛動物計數遊戲</title>
+    <style>
+        body {
+            background-color: #fdf8e1;
+            font-family: 'Comic Sans MS', sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 15px;
+            color: #5c4a3d;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 { color: #ff8b94; margin-bottom: 5px; font-size: 28px; }
+
+        /* 難度選擇區 */
+        .difficulty-menu {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .diff-btn {
+            padding: 8px 15px;
+            font-size: 16px;
+            border: 3px solid #ccc;
+            border-radius: 15px;
+            background-color: white;
+            cursor: pointer;
+            font-weight: bold;
+            color: #5c4a3d;
+            transition: 0.2s;
+        }
+
+        .diff-btn.active {
+            border-color: #ffb6b9;
+            background-color: #ffecd2;
+            transform: scale(1.05);
+        }
+
+        .score-board {
+            font-size: 22px;
+            background-color: #ffecd2;
+            padding: 8px 30px;
+            border-radius: 20px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        /* 遊戲顯示區 */
+        .game-area {
+            background-color: #ffffff;
+            width: 95%;
+            max-width: 450px;
+            height: 220px;
+            border-radius: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            align-content: center;
+            margin-bottom: 15px;
+            border: 6px solid #bce6eb;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        .animal-icon { 
+            margin: 2px 8px; 
+            transition: font-size 0.3s; 
+        }
+
+        /* 選項按鈕區（自動適應排版） */
+        .options {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            max-width: 450px;
+        }
+
+        .option-btn {
+            width: 75px;
+            height: 70px;
+            border-radius: 20px;
+            border: none;
+            font-size: 35px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.15);
+            transition: transform 0.1s;
+            color: #5c4a3d;
+        }
+
+        .option-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,0.15); }
+
+        #feedback { font-size: 26px; font-weight: bold; height: 40px; margin-bottom: 15px; }
+        
+        #restart-btn {
+            padding: 12px 30px;
+            font-size: 20px;
+            background-color: #ffb6b9;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            color: white;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>✨ 齊來數數小動物 ✨</h1>
+    
+    <div class="difficulty-menu">
+        <button class="diff-btn active" id="btn-easy" onclick="setDifficulty(4, 'btn-easy')">🟢 簡單 (1-4)</button>
+        <button class="diff-btn" id="btn-normal" onclick="setDifficulty(6, 'btn-normal')">🟡 普通 (1-6)</button>
+        <button class="diff-btn" id="btn-hard" onclick="setDifficulty(10, 'btn-hard')">🔴 困難 (1-10)</button>
+    </div>
+
+    <div class="score-board">分數：<span id="score">0</span> / 100 ⭐️</div>
+
+    <div class="game-area" id="animal-container"></div>
+    <div id="feedback"></div>
+
+    <div class="options" id="options-container"></div>
+
+    <button id="restart-btn" onclick="resetGame()">重新開始</button>
+
+    <script>
+        let score = 0;
+        let currentCount = 0;
+        let maxNumber = 4; // 預設為簡單模式
+        let isWaitingForNextRound = false;
+        
+        const animals = ['🐷', '🐰', '🐤', '🐸', '🐱', '🐶'];
+        // 10種柔和的馬卡龍色系，用來生成按鈕
+        const btnColors = ['#ffdfba', '#bae1ff', '#baffc9', '#ffb3ba', '#ffffba', '#e0bbe4', '#957dad', '#d291bc', '#fec8d8', '#ffdfd3'];
+
+        // 設定難度
+        function setDifficulty(num, btnId) {
+            maxNumber = num;
+            
+            // 更新按鈕外觀
+            document.querySelectorAll('.diff-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(btnId).classList.add('active');
+            
+            resetGame();
+        }
+
+        // 動態生成選項按鈕
+        function generateOptions() {
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            
+            for (let i = 1; i <= maxNumber; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.style.backgroundColor = btnColors[(i - 1) % btnColors.length];
+                btn.innerText = i;
+                btn.onclick = () => checkAnswer(i);
+                container.appendChild(btn);
+            }
+        }
+
+        function generateRound() {
+            if (score >= 100) {
+                document.getElementById('animal-container').innerHTML = '<span style="font-size:70px">👏🏻👏🏻👏🏻</span>';
+                document.getElementById('feedback').innerHTML = '恭喜你獲得💯分！';
+                return;
+            }
+            
+            isWaitingForNextRound = false;
+            document.getElementById('feedback').innerHTML = ''; 
+            const container = document.getElementById('animal-container');
+            container.innerHTML = '';
+            
+            // 根據當前難度隨機產生數量
+            currentCount = Math.floor(Math.random() * maxNumber) + 1;
+            const randomAnimal = animals[Math.floor(Math.random() * animals.length)];
+
+            // 智能調整動物圖案大小，防止擠出框外
+            let iconSize = '70px';
+            if (currentCount > 7) {
+                iconSize = '35px'; // 8-10隻時最小
+            } else if (currentCount > 4) {
+                iconSize = '45px'; // 5-7隻時中等
+            } else if (currentCount === 4) {
+                iconSize = '55px'; // 4隻時稍微縮小
+            }
+
+            for (let i = 0; i < currentCount; i++) {
+                container.innerHTML += `<span class="animal-icon" style="font-size: ${iconSize}">${randomAnimal}</span>`;
+            }
+        }
+
+        function checkAnswer(num) {
+            if (score >= 100 || isWaitingForNextRound) return;
+
+            const feedback = document.getElementById('feedback');
+            
+            if (num === currentCount) {
+                score += 10;
+                document.getElementById('score').innerText = score;
+                feedback.innerHTML = '✅ 答對了！真棒👏🏻👏🏻';
+                feedback.style.color = '#4caf50';
+                isWaitingForNextRound = true; 
+                setTimeout(generateRound, 1200); 
+            } else {
+                feedback.innerHTML = `❌ 差一點，再數一次吧！`;
+                feedback.style.color = '#ff8b94';
+            }
+        }
+
+        function resetGame() {
+            score = 0;
+            document.getElementById('score').innerText = score;
+            document.getElementById('feedback').innerHTML = '';
+            generateOptions(); // 每次重置時重新生成按鈕
+            generateRound();
+        }
+
+        // 頁面載入時初始化
+        window.onload = resetGame;
+    </script>
+</body>
+</html>
